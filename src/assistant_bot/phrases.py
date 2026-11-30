@@ -2,7 +2,8 @@ from datetime import datetime, date
 from assistant_bot.daytime import PartOfDay
 from num2words import num2words as n2w
 from assistant_bot.weather import (get_weather,
-                                   get_weather_from_cache
+                                   get_weather_from_cache,
+                                   save_weather_to_cache
                                    )
 import json
 import random
@@ -181,12 +182,15 @@ def get_message_weather(city:str, coordinates:tuple[float, float], day_date:date
         else:
             weather_message = get_day_weather_from_dict(weather_from_cache, city, day_date, day_word)
     else:
+        current_wether = weather_dict["now"]
+        daily_weather = weather_dict["daily_weather"]
+
+        save_weather_to_cache(city, daily_weather)
+
         # получили из интернета
         if day_date == date.today():
-            current_wether = weather_dict["now"]
             weather_message = get_current_weather_from_request(current_wether, city)
         else:
-            daily_weather = weather_dict["daily_weather"]
             weather_message = get_day_weather_from_dict(daily_weather, city, day_date, day_word)
 
     return weather_message
