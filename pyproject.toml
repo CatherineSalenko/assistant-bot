@@ -8,8 +8,11 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.29.0",
     "num2words>=0.5.14",
     "numpy>=2.5.5",
+    "pymorphy3>=2.0.6",
+    "python-dotenv>=1.2.4",
     "scikit-learn>=1.9.1",
     "sounddevice>=0.5.6",
     "torch>=2.15.0",

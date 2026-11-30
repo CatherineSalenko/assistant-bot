@@ -14,3 +14,6 @@ wheels/
 
 # Voice models (large files, downloaded separately)
 models/
+
+# Weather cache (personal: contains the user's cities)
+data/weather_cache.json

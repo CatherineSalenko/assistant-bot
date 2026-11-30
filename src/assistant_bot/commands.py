@@ -1,9 +1,20 @@
-from datetime import datetime
-from assistant_bot.phrases import  get_message_goodbye, get_message_greet, get_message_call, get_message_mistake, get_message_time
+from datetime import datetime, date
+from assistant_bot.phrases import (
+    get_message_goodbye,
+    get_message_greet,
+    get_message_call,
+    get_message_mistake,
+    get_message_time,
+    get_message_city_not_found,
+    get_message_weather
+    )
 from enum import Enum
 from assistant_bot.daytime import get_part_of_day
 from assistant_bot.settings import ASSISTANT_NAME, USER_NAME
 from assistant_bot.intents import recognize_command, data
+from assistant_bot.weather import get_coordinates
+from assistant_bot.settings import CURRENT_CITY
+from assistant_bot.entities import extract_city, extract_day
 
 GREETING_WORDS = sorted(data["greeting"], key=len, reverse=True)
 
@@ -20,6 +31,7 @@ def handle_greeting() -> str:
     greeting_message = get_message_greet(part_of_day, USER_NAME)
     return greeting_message
 
+
 def handle_exit() -> str:
     part_of_day = get_part_of_day(datetime.now())
     goodbye_message = get_message_goodbye(part_of_day, USER_NAME)
@@ -35,9 +47,31 @@ def handle_mistake() -> str:
     mistake_message = get_message_mistake(USER_NAME)
     return mistake_message
 
+
 def handle_call() ->str:
     call_message = get_message_call(USER_NAME)
     return call_message
+
+
+def handle_weather(command_text:str) ->str:
+    city = extract_city(command_text)
+    if city is None:
+        city = CURRENT_CITY
+
+    day = extract_day(command_text)
+    if day is None:
+        day_date = date.today()
+        day_word = "сегодня"
+    else:
+        day_date, day_word = day
+
+    coordinates = get_coordinates(city=city)
+    if coordinates is None:
+        return get_message_city_not_found()
+
+    weather_message = get_message_weather(city, coordinates, day_date, day_word)
+    return weather_message
+
 
 # команды
 def handle(status: AssistantStatus, command_text: str) -> tuple[AssistantStatus, list[str]]:
@@ -71,6 +105,10 @@ def handle(status: AssistantStatus, command_text: str) -> tuple[AssistantStatus,
 
         elif command_name == "greeting":
             responses.append(handle_greeting())
+            status = AssistantStatus.WAITING
+
+        elif command_name == "weather":
+            responses.append(handle_weather(command_text))
             status = AssistantStatus.WAITING
 
         elif command_name == "exit":
