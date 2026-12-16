@@ -109,22 +109,17 @@ def get_message_call(user_name: str) ->str:
     return call_message
 
 #MISTAKES
+def get_message_error(error_code: ErrorCode) ->str:
+    message_error = random.choice(responses_file["mistakes"][error_code.value])
+    return message_error
+
+
 def get_message_mistake(user_name:str) ->str:
     default_phrases = responses_file["mistakes"]["default"]
     all_phrases = default_phrases
     mistake_phrase = random.choice(all_phrases)
     mistake_message = mistake_phrase.format(user_name = user_name)
     return mistake_message
-
-
-def get_message_not_internet() ->str:
-    message_no_internet = random.choice(responses_file["mistakes"]["no_network"])
-    return message_no_internet
-
-
-def get_message_outside_service_error() ->str:
-    message_outside_service_error = random.choice(responses_file["mistakes"]["outside_service_error"])
-    return message_outside_service_error
 
 #WEATHER
 def get_weather_description(weather_code:str) ->str:
@@ -242,8 +237,3 @@ def get_city_prepositional(city:str) ->str:
         return city
 
     return city_prepositional.word.capitalize()
-
-
-def get_message_city_not_found() ->str:
-    message_city_not_found = random.choice(responses_file["mistakes"]["city_not_found"])
-    return message_city_not_found

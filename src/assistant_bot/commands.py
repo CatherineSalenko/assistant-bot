@@ -5,10 +5,8 @@ from assistant_bot.phrases import (
     get_message_call,
     get_message_mistake,
     get_message_time,
-    get_message_city_not_found,
     get_message_weather,
-    get_message_not_internet,
-    get_message_outside_service_error
+    get_message_error
     )
 from enum import Enum
 from assistant_bot.daytime import get_part_of_day
@@ -69,12 +67,8 @@ def handle_weather(command_text:str) ->str:
 
     coordinates = get_coordinates(city=city)
 
-    if coordinates == ErrorCode.NO_NETWORK:
-        return get_message_not_internet()
-    elif coordinates == ErrorCode.CITY_NOT_FOUND:
-        return get_message_city_not_found()
-    elif coordinates == ErrorCode.OUTSIDE_SERVICE_ERROR:
-        return get_message_outside_service_error()
+    if isinstance(coordinates, ErrorCode):
+        return get_message_error(coordinates)
     else:
         weather_message = get_message_weather(city, coordinates, day_date, day_word)
         return weather_message
