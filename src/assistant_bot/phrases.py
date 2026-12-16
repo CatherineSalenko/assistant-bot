@@ -9,6 +9,7 @@ import json
 import random
 from assistant_bot.settings import ASSISTANT_NAME
 from assistant_bot.entities import morph, days_file
+from assistant_bot.errors import ErrorCode
 
 
 with open("data/responses.json", encoding="utf-8") as file:
@@ -40,16 +41,6 @@ def get_plural_form(number: int, forms: list[str])-> str:
     return return_str
 
 
-def get_weather_description(weather_code:str) ->str:
-    descriptions = weather_codes_file.get(weather_code)
-
-    if descriptions is None:
-        return ""
-    else:
-        current_weather_description = random.choice(descriptions)
-        return current_weather_description
-
-
 def get_temperature_phras(temperature:float) ->str:
     current_temperature_full = round(temperature)
     current_temperature_word = n2w(current_temperature_full,lang='ru')
@@ -69,50 +60,6 @@ def get_weather_mistake_message(city:str, day_word:str) ->str:
                                                    city=city_str
                                                    ).strip()
     return weather_mistake_message
-
-
-# из now
-def get_current_weather_from_request(current_wether: dict, city:str) ->str:
-
-    temperature_str = get_temperature_phras(current_wether["temperature"])
-    current_weather_description_str = get_weather_description(current_wether["weather_code"])
-    city_str = get_city_prepositional(city)
-
-    weather_phras = random.choice(responses_file["weather"]["now"])
-    weather_message = weather_phras.format(city=city_str,
-                                           description=current_weather_description_str,
-                                           temperature=temperature_str
-                                           ).strip()
-    return weather_message
-
-
-# из dict  из daily либо из кэша
-def get_day_weather_from_dict(daily_weather: list[dict], city:str, day_date:date, day_word:str) ->str:
-    data_day_weather = None
-    for day_weather in daily_weather:
-        if day_weather["date"] == day_date:
-            data_day_weather = day_weather
-            break
-
-    day_str = days_file["day_names"][day_word]
-    city_str = get_city_prepositional(city)
-
-    if data_day_weather is not None:
-        description_str = get_weather_description(data_day_weather["weather_code"])
-        temperature_min_str = get_temperature_phras(data_day_weather["temperature_min"])
-        temperature_max_str = get_temperature_phras(data_day_weather["temperature_max"])
-
-        weather_phras = random.choice(responses_file["weather"]["day"])
-        weather_message = weather_phras.format(day=day_str,
-                                               city=city_str,
-                                               description=description_str,
-                                               temperature_min=temperature_min_str,
-                                               temperature_max=temperature_max_str
-                                               ).strip()
-    else:
-        weather_message = get_weather_mistake_message(city, day_word)
-
-    return weather_message
 
 
 def get_message_greet(part: PartOfDay, user_name: str) -> str:
@@ -161,7 +108,7 @@ def get_message_call(user_name: str) ->str:
     call_message = call_phras.format(user_name = user_name)
     return call_message
 
-
+#MISTAKES
 def get_message_mistake(user_name:str) ->str:
     default_phrases = responses_file["mistakes"]["default"]
     all_phrases = default_phrases
@@ -170,11 +117,73 @@ def get_message_mistake(user_name:str) ->str:
     return mistake_message
 
 
+def get_message_not_internet() ->str:
+    message_no_internet = random.choice(responses_file["mistakes"]["no_network"])
+    return message_no_internet
+
+
+def get_message_outside_service_error() ->str:
+    message_outside_service_error = random.choice(responses_file["mistakes"]["outside_service_error"])
+    return message_outside_service_error
+
+#WEATHER
+def get_weather_description(weather_code:str) ->str:
+    descriptions = weather_codes_file.get(weather_code)
+
+    if descriptions is None:
+        return ""
+    else:
+        current_weather_description = random.choice(descriptions)
+        return current_weather_description
+
+# из now
+def get_current_weather_from_request(current_wether: dict, city:str) ->str:
+
+    temperature_str = get_temperature_phras(current_wether["temperature"])
+    current_weather_description_str = get_weather_description(current_wether["weather_code"])
+    city_str = get_city_prepositional(city)
+
+    weather_phras = random.choice(responses_file["weather"]["now"])
+    weather_message = weather_phras.format(city=city_str,
+                                           description=current_weather_description_str,
+                                           temperature=temperature_str
+                                           ).strip()
+    return weather_message
+
+# из dict из daily либо из кэша
+def get_day_weather_from_dict(daily_weather: list[dict], city:str, day_date:date, day_word:str) ->str:
+    data_day_weather = None
+    for day_weather in daily_weather:
+        if day_weather["date"] == day_date:
+            data_day_weather = day_weather
+            break
+
+    day_str = days_file["day_names"][day_word]
+    city_str = get_city_prepositional(city)
+
+    if data_day_weather is not None:
+        description_str = get_weather_description(data_day_weather["weather_code"])
+        temperature_min_str = get_temperature_phras(data_day_weather["temperature_min"])
+        temperature_max_str = get_temperature_phras(data_day_weather["temperature_max"])
+
+        weather_phras = random.choice(responses_file["weather"]["day"])
+        weather_message = weather_phras.format(day=day_str,
+                                               city=city_str,
+                                               description=description_str,
+                                               temperature_min=temperature_min_str,
+                                               temperature_max=temperature_max_str
+                                               ).strip()
+    else:
+        weather_message = get_weather_mistake_message(city, day_word)
+
+    return weather_message
+
+
 def get_message_weather(city:str, coordinates:tuple[float, float], day_date:date, day_word:str) ->str:
     latitude,longitude = coordinates
     weather_dict = get_weather(latitude, longitude, 7)
     # не удалось получить данные из интернета
-    if weather_dict is None:
+    if isinstance(weather_dict, ErrorCode):
         # из кэша
         weather_from_cache = get_weather_from_cache(city)
         if weather_from_cache is None:
@@ -196,11 +205,7 @@ def get_message_weather(city:str, coordinates:tuple[float, float], day_date:date
     return weather_message
 
 
-def get_message_city_not_found() ->str:
-    message_city_not_found = "К сожалению, такой город не найден."
-    return message_city_not_found
-
-
+#TIME
 def get_time_word(now: datetime) ->dict:
     hours = now.hour
     time_hours_number_to_str = n2w(hours, lang='ru')
@@ -228,7 +233,7 @@ def get_message_time(now: datetime) -> str:
     time_message = time_phrases.format(hours = hours, minutes = minutes).strip()
     return time_message
 
-
+#CITY
 def get_city_prepositional(city:str) ->str:
     parsed_city = morph.parse(city)[0]
     city_prepositional = parsed_city.inflect({"loct"})
@@ -237,3 +242,8 @@ def get_city_prepositional(city:str) ->str:
         return city
 
     return city_prepositional.word.capitalize()
+
+
+def get_message_city_not_found() ->str:
+    message_city_not_found = random.choice(responses_file["mistakes"]["city_not_found"])
+    return message_city_not_found

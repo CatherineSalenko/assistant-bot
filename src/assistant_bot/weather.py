@@ -1,37 +1,79 @@
 import httpx
 from datetime import date, datetime
 import json
+from assistant_bot.errors import ErrorCode
 
 
-def request_json(url:str, params:dict) ->dict|None:
+def request_json(url:str, params:dict) ->dict|ErrorCode:
     try:
-        response = httpx.get(url=url, params=params, timeout=5)
+        response = httpx.get(url=url, params=params, timeout=10)
         response.raise_for_status()
         request_result = response.json()
         return request_result
-    except (httpx.HTTPError, json.JSONDecodeError):
+    except httpx.TransportError:
+        return ErrorCode.NO_NETWORK
+    except httpx.HTTPStatusError:
+        return ErrorCode.OUTSIDE_SERVICE_ERROR
+    except (json.JSONDecodeError,httpx.HTTPError):
+        return ErrorCode.OUTSIDE_SERVICE_ERROR
+
+
+def get_coordinates_from_cache(place:str) ->tuple[float, float]|None:
+    try:
+        with open("data/coordinates_cache.json", encoding="utf-8") as file:
+            cache = json.load(file)
+    except (FileNotFoundError, json.JSONDecodeError):
         return None
 
+    place_coordinates_cache = cache.get(place)
+    if place_coordinates_cache is None:
+        return None
 
-def get_coordinates(city:str) ->tuple[float, float]|None:
+    latitude = place_coordinates_cache["latitude"]
+    longitude = place_coordinates_cache["longitude"]
+
+    return latitude, longitude
+
+
+def save_coordinates_to_cache(place:str, latitude:float, longitude:float) ->None:
+    try:
+        with open("data/coordinates_cache.json", encoding="utf-8") as file:
+            cache = json.load(file)
+    except (FileNotFoundError, json.JSONDecodeError):
+        cache = {}
+
+    cache[place] = {"latitude":latitude,
+                    "longitude":longitude}
+
+    with open("data/coordinates_cache.json", "w", encoding="utf-8") as file:
+        json.dump(cache, file, ensure_ascii=False, indent=4)
+
+
+def get_coordinates(city:str) ->tuple[float, float]|ErrorCode:
+    coordinates_from_cache = get_coordinates_from_cache(city)
+    if coordinates_from_cache is not None:
+        return coordinates_from_cache
+
     url = "https://geocoding-api.open-meteo.com/v1/search"
     params = {"name": city, "count": 1, "language": "ru"}
     request_result = request_json(url, params)
 
-    if request_result is None:
-        return None
+    if isinstance(request_result, ErrorCode):
+        return request_result
     elif not request_result.get("results"):
-        return None
+        return ErrorCode.CITY_NOT_FOUND
 
     #ширина
     latitude = request_result["results"][0]["latitude"]
     #долгота
     longitude = request_result["results"][0]["longitude"]
 
+    save_coordinates_to_cache(city, latitude, longitude)
+
     return latitude, longitude
 
 
-def get_weather(latitude:float, longitude:float, forecast_days:int = 2 ) ->dict|None:
+def get_weather(latitude:float, longitude:float, forecast_days:int = 2 ) ->dict|ErrorCode:
     url = "https://api.open-meteo.com/v1/forecast"
     params = {"latitude":latitude,
               "longitude":longitude,
@@ -40,8 +82,10 @@ def get_weather(latitude:float, longitude:float, forecast_days:int = 2 ) ->dict|
               "forecast_days":forecast_days,
               "timezone":"auto"}
     request_result = request_json(url=url, params=params)
-    if request_result is None :
-        return None
+
+    if isinstance(request_result, ErrorCode):
+        return request_result
+
 
     now_weather_from_request = request_result["current"]
     daily_weather_from_request = request_result["daily"]

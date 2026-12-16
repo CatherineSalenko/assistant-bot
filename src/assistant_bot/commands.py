@@ -6,7 +6,9 @@ from assistant_bot.phrases import (
     get_message_mistake,
     get_message_time,
     get_message_city_not_found,
-    get_message_weather
+    get_message_weather,
+    get_message_not_internet,
+    get_message_outside_service_error
     )
 from enum import Enum
 from assistant_bot.daytime import get_part_of_day
@@ -15,7 +17,7 @@ from assistant_bot.intents import recognize_command, data
 from assistant_bot.weather import get_coordinates
 from assistant_bot.settings import CURRENT_CITY
 from assistant_bot.entities import extract_city, extract_day
-
+from assistant_bot.errors import ErrorCode
 GREETING_WORDS = sorted(data["greeting"], key=len, reverse=True)
 
 
@@ -66,11 +68,16 @@ def handle_weather(command_text:str) ->str:
         day_date, day_word = day
 
     coordinates = get_coordinates(city=city)
-    if coordinates is None:
-        return get_message_city_not_found()
 
-    weather_message = get_message_weather(city, coordinates, day_date, day_word)
-    return weather_message
+    if coordinates == ErrorCode.NO_NETWORK:
+        return get_message_not_internet()
+    elif coordinates == ErrorCode.CITY_NOT_FOUND:
+        return get_message_city_not_found()
+    elif coordinates == ErrorCode.OUTSIDE_SERVICE_ERROR:
+        return get_message_outside_service_error()
+    else:
+        weather_message = get_message_weather(city, coordinates, day_date, day_word)
+        return weather_message
 
 
 # команды
