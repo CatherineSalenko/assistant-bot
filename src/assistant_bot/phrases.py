@@ -29,8 +29,9 @@ def get_plural_form(number: int, forms: list[str])-> str:
     number = abs(number)
     one, few, many = forms
     last_digit = number % 10
+    last_two_digits = number % 100
 
-    if 11<= number <= 14:
+    if 11<= last_two_digits <= 14:
         return_str =  many
     elif last_digit == 1:
         return_str =  one
