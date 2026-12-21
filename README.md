@@ -88,3 +88,8 @@ connect to it.
 - [ ] Server for Ada — FastAPI, Docker
 - [ ] Physical device — ESP32 with a screen as Ada's face
 - [ ] Offline knowledge base for when the network is down
+
+## License
+
+[MIT](LICENSE). The speech models are downloaded separately and keep
+their own licenses.
